@@ -28,6 +28,7 @@
   <depend>nav2_amcl</depend>
   <depend>zx200_description</depend>
   <depend>gnss_localizer_ros2</depend>  
+  <exec_depend>linear_path_controller</exec_depend>
 
   <export>
     <build_type>ament_python</build_type>

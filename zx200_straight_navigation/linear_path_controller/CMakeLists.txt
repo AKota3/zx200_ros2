@@ -49,7 +49,7 @@ install(TARGETS linear_path_controller
   RUNTIME DESTINATION bin
 )
 
-install(FILES plugin.xml
+install(FILES plugin.xml straight_navigation.xml
   DESTINATION share/${PROJECT_NAME}
 )
 
