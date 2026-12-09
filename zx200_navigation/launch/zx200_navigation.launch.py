@@ -25,6 +25,12 @@ def generate_launch_description():
     navigation_parameters_sim_yaml_file = os.path.join(zx200_navigation_dir, 'params', 'navigation_parameters_test.yaml')
     navigation_parameters_yaml_file = os.path.join(zx200_navigation_dir, 'params', 'navigation_parameters_test.yaml')
     navigation_parameters_straight_only_yaml_file = os.path.join(zx200_navigation_dir, 'params', 'navigation_parameters_straight_only.yaml')
+
+    # launch_pc ごとの zx200_ros2 リポジトリのルート (BT XML の絶対パス解決に使用)
+    zx200_ros2_root_dirs = {
+        'local': '/home/common/ros2-tms-for-construction_ws/src/opera/zx200/zx200_ros2',
+        'onboard': '/home/zx200/ros2_ws/src/zx200_ros2',
+    }
     
 
 
@@ -33,6 +39,10 @@ def generate_launch_description():
     use_namespace_arg = DeclareLaunchArgument('use_namespace', default_value='true')
     use_sim_time_arg = DeclareLaunchArgument('use_sim_time', default_value='false')
     straight_only_arg = DeclareLaunchArgument('straight_only', default_value='false')
+    launch_pc_arg = DeclareLaunchArgument(
+        'launch_pc', default_value='onboard',
+        choices=list(zx200_ros2_root_dirs.keys()),
+        description='PC to launch on (local: development PC, onboard: on-board PC of zx200). Selects BT XML paths.')
     use_navigation_xy_goal_tolerance_arg = DeclareLaunchArgument('navigation_xy_goal_tolerance', default_value='0.30')
     use_navigation_yaw_goal_tolerance_arg = DeclareLaunchArgument('navigation_yaw_goal_tolerance', default_value='0.30')
 
@@ -41,6 +51,7 @@ def generate_launch_description():
     use_namespace = LaunchConfiguration('use_namespace')
     use_sim_time = LaunchConfiguration('use_sim_time')
     straight_only = LaunchConfiguration('straight_only')
+    launch_pc = LaunchConfiguration('launch_pc')
     use_navigation_xy_goal_tolerance = LaunchConfiguration('navigation_xy_goal_tolerance')
     use_navigation_yaw_goal_tolerance = LaunchConfiguration('navigation_yaw_goal_tolerance')
 
@@ -73,9 +84,21 @@ def generate_launch_description():
         straight_only_bool = straight_only_str in ('true', '1', 'yes', 'y', 'on')
         nav_params_file = navigation_parameters_straight_only_yaml_file if straight_only_bool else nav_params_file
 
+        # BT XML paths (switched by launch_pc)
+        zx200_ros2_root = zx200_ros2_root_dirs[launch_pc.perform(context).strip().lower()]
+        if straight_only_bool:
+            nav_to_pose_bt_xml = os.path.join(zx200_ros2_root, 'zx200_straight_navigation', 'linear_path_controller', 'straight_navigation.xml')
+        else:
+            nav_to_pose_bt_xml = os.path.join(zx200_ros2_root, 'zx200_navigation', 'params', 'zx200_navigate_to_pose_w_replanning_and_recovery.xml')
+        nav_through_poses_bt_xml = os.path.join(zx200_ros2_root, 'zx200_navigation', 'params', 'zx200_navigate_through_poses_w_replanning_and_recovery.xml')
+
         param_substitutions = {
             # map yaml
             'yaml_filename': map_yaml_file,
+
+            # bt_navigator BT XML (launch_pc)
+            'bt_navigator.ros__parameters.default_nav_to_pose_bt_xml': nav_to_pose_bt_xml,
+            'bt_navigator.ros__parameters.default_nav_through_poses_bt_xml': nav_through_poses_bt_xml,
 
             # # bt_navigator
             # 'bt_navigator.ros__parameters.robot_base_frame': [robot_name, '/base_link'],
@@ -264,6 +287,7 @@ def generate_launch_description():
         use_namespace_arg,
         use_sim_time_arg, 
         straight_only_arg,
+        launch_pc_arg,
         use_navigation_xy_goal_tolerance_arg,
         use_navigation_yaw_goal_tolerance_arg,
 
