@@ -167,6 +167,7 @@ controller_server:
       stateful: True
       plugin: "goal_checker::YGoalChecker"
       tolerance: 0.100
+      lateral_tolerance: 0.500
     # DWB parameters
     FollowPath:
       plugin: "dwb_core::DWBLocalPlanner"

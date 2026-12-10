@@ -15,7 +15,12 @@ class YGoalChecker : public nav2_core::GoalChecker
 public:
   YGoalChecker()
   : tolerance_(0.3),
+    lateral_tolerance_(0.3),
     initialized_(false),
+    has_prev_goal_(false),
+    has_reached_goal_(false),
+    reached_x_(0.0),
+    reached_y_(0.0),
     start_x_(0.0),
     start_y_(0.0),
     goal_x_(0.0),
@@ -35,10 +40,20 @@ public:
 
     node_->declare_parameter(name_ + ".tolerance", 0.3);
     node_->get_parameter(name_ + ".tolerance", tolerance_);
+
+    // 横方向の許容値（未設定なら tolerance と同じ値）
+    node_->declare_parameter(name_ + ".lateral_tolerance", tolerance_);
+    node_->get_parameter(name_ + ".lateral_tolerance", lateral_tolerance_);
+
+    RCLCPP_INFO(
+      node_->get_logger(),
+      "YGoalChecker: tolerance(longitudinal)=%.3f, lateral_tolerance=%.3f",
+      tolerance_, lateral_tolerance_);
   }
 
   void reset() override
   {
+    // 前回ゴールと到達済みゴールは次の始点判定に使うので保持したまま
     initialized_ = false;
 
     RCLCPP_INFO(
@@ -57,18 +72,26 @@ public:
     double new_goal_x = goal_pose.position.x;
     double new_goal_y = goal_pose.position.y;
 
-    // ゴールが変更されたか確認
+    // ゴールが変更されたか確認（前回ゴールとの比較）
     bool goal_changed =
-      initialized_ &&
+      has_prev_goal_ &&
       (std::hypot(
         new_goal_x - goal_x_,
         new_goal_y - goal_y_) > 0.01);
 
-    // 初回またはゴール変更時に再初期化
-    if (!initialized_ || goal_changed)
+    // 初回（前回ゴールなし）またはゴール変更時に再初期化
+    if (!has_prev_goal_ || goal_changed)
     {
-      start_x_ = current_x;
-      start_y_ = current_y;
+      if (has_reached_goal_) {
+        // 始点 = 最後に到達したゴール
+        // （キャンセル・中断・プリエンプトされた未到達ゴールは始点にしない）
+        start_x_ = reached_x_;
+        start_y_ = reached_y_;
+      } else {
+        // 到達済みゴールが一つもない場合のみ現在位置を始点にする
+        start_x_ = current_x;
+        start_y_ = current_y;
+      }
 
       goal_x_ = new_goal_x;
       goal_y_ = new_goal_y;
@@ -78,7 +101,7 @@ public:
 
       length_ = std::hypot(dx_, dy_);
 
-      initialized_ = true;
+      has_prev_goal_ = true;
 
       RCLCPP_INFO(
         node_->get_logger(),
@@ -87,12 +110,15 @@ public:
         "distance=%.3f",
         start_x_, start_y_,
         goal_x_, goal_y_, length_);
-
-      return false;
     }
+    // 同じゴールが再送された場合（reset後など）は始点・ゴールを維持
+    initialized_ = true;
 
     if (length_ < 1e-6)
     {
+      has_reached_goal_ = true;
+      reached_x_ = goal_x_;
+      reached_y_ = goal_y_;
       return true;
     }
 
@@ -117,9 +143,16 @@ public:
 
     // 横方向のズレ
     bool lateral_ok =
-      std::abs(cross_track) <= tolerance_;
+      std::abs(cross_track) <= lateral_tolerance_;
 
     bool reached = longitudinal_ok && lateral_ok;
+
+    if (reached) {
+      // 到達したゴールだけを次の始点候補として記録
+      has_reached_goal_ = true;
+      reached_x_ = goal_x_;
+      reached_y_ = goal_y_;
+    }
 
     RCLCPP_INFO_THROTTLE(
       node_->get_logger(),
@@ -141,7 +174,7 @@ public:
     geometry_msgs::msg::Twist & vel_tol) override
   {
     pose_tol.position.x = tolerance_;
-    pose_tol.position.y = tolerance_;
+    pose_tol.position.y = lateral_tolerance_;
     pose_tol.position.z = 0.0;
 
     vel_tol.linear.x = 0.0;
@@ -154,9 +187,15 @@ private:
   rclcpp_lifecycle::LifecycleNode::SharedPtr node_;
   std::string name_;
 
-  double tolerance_;
+  double tolerance_;          // 前後方向の許容値
+  double lateral_tolerance_;  // 横方向の許容値
 
   bool initialized_;
+  bool has_prev_goal_;  // 前回ゴールを保持しているか（ゴール変更検出用）
+
+  bool has_reached_goal_;  // 到達済みゴールがあるか
+  double reached_x_;  // 最後に到達したゴール
+  double reached_y_;
 
   double start_x_;
   double start_y_;
