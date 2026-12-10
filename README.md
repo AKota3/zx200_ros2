@@ -82,6 +82,11 @@ OPERA 対応油圧ショベル zx200 の土木研究所公開 ROS2 パッケー�
   # use_rvizはTrueかFalse
   ros2 launch zx200_bringup vehicle.launch.py command_interface_name:=<commnad_interface_name> use_rviz:=<use_rviz>
   ```
+  
+  ```
+  # シミュレータの場合
+  ros2 launch zx200_bringup vehicle.launch.py command_interface_name:=velocity use_rviz:=true start_com3:=false
+  ```
 > **注:** rvizを使用する場合，RDP接続した車載PCにてターミナルを起動する。SSH 接続だとlaunchの実行時にエラーが発生．
 
 7. Rviz 上で目標姿勢を定め，`plan & execute` ボタンで軌道を計画・実行
