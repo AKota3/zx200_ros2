@@ -51,6 +51,10 @@ OPERA 対応油圧ショベル zx200 の土木研究所公開 ROS2 パッケー�
 ### zx200_unity:
 - zx200 を Unity シミュレータ (OperaSim-AGX, OperaSim-PhysX) 上で動作させるのに必要なノード群を一括起動するための launch 用のサブパッケージ
 
+### zx200_navigation / zx200_straight_navigation:
+- zx200 の走行系（Nav2，自己位置推定，直線追従）のサブパッケージ群
+- 起動方法や Nav2 の構成は [README_navigation.md](README_navigation.md) を参照
+
 ### zx200_moveit_config:
 - zx200 の作業機（swing, boom, arm, bucketの4軸）のモーション制御のための設定ファイル群
 - [MoveIt2](https://moveit.ros.org/)に準拠しMoveIt Setup Assistant を用いて作成したコンフィグファイルがベース
