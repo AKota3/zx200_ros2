@@ -277,7 +277,7 @@ BT に書かれた `planner_id`、`controller_id`、`goal_checker_id` が、使�
 | `max_angular_vel` | 0.5 | 最大角速度 [rad/s] |
 | `k1` | -0.05 | 角度差に対するゲイン。`theta` は「車体の向き − ゴール方向」なので、負の値でゴールの方を向く |
 | `k2` | 0.250 | 横方向位置に対するゲイン。大きいほど強く曲がる |
-| `goal_tolerance` | 0.30 | 速度 0 を出力し始める距離 [m] |
+| `goal_tolerance` | 0.05 | 速度 0 を出力し始める距離 [m]。`linear_goal_checker` の `tolerance`(0.100)より**小さくする**こと。大きいと到達とみなされる前に停止し、失敗になる |
 
 yaml の `LinearPath` にあるこれ以外の項目(`critics`、`sim_time` など)は DWB 用の記述の名残で、使用されません。
 
@@ -311,8 +311,8 @@ TMS からは、次の順にゴールが渡されます。
 
 | リポジトリ | ブランチ |
 | --- | --- |
-| [ros2_tms_for_construction](https://github.com/irvs/ros2_tms_for_construction) | `feature/primitive` |
-| [tms_if_for_opera](https://github.com/irvs/tms_if_for_opera) | `feature/primitive` |
+| [ros2_tms_for_construction](https://github.com/irvs/ros2_tms_for_construction) | `main` |
+| [tms_if_for_opera](https://github.com/irvs/tms_if_for_opera) | `main` |
 
 ### 直線追従用 BT のパス設定(必須)
 
@@ -345,7 +345,6 @@ straight_navigation_bt = ( '<ワークスペース>/src/.../zx200_ros2/zx200_str
 
 ### 走行に影響するもの
 
-- **ゴール手前で停止し、失敗になる可能性があります。** `LinearPath` はゴールの 0.30 m 手前で速度 0 を出力しますが、`linear_goal_checker` は残り 0.100 m 以下にならないと到達とみなしません。惰性で届かない場合は、約 10 秒後に進捗なしと判断されて失敗します。`goal_tolerance` を `tolerance` より小さくすると避けられます。
 - **`safety_node` は自己位置の途絶だけを監視します。** 走行中に `controller_server` が異常終了した場合は、最後の速度指令を送り続けます。非常停止の手段を必ず別に確保してください。
 - **回復動作の速度指令は `safety_node` を通りません。** 通常走行の旋回・後退は、`behavior_server` が `cmd_vel` に直接出力します。自己位置が途絶えても止まらず、`velocity_smoother` の出力とも競合する可能性があります。
 - **中断後は、経路と到達判定の始点が異なる場合があります。** 経路の始点は「前回指定されたゴール」、到達判定の始点は「最後に到達したゴール」です。手動で移動させた後も以前のゴールが始点に使われます。始点を初期化するには Nav2 を再起動してください。
@@ -356,7 +355,6 @@ straight_navigation_bt = ( '<ワークスペース>/src/.../zx200_ros2/zx200_str
 - `robot_name` は変更できません。EKF の設定(`zx200_ekf.yaml`)、`world_coodinate_converter`、Nav2 の `odom_topic` に `zx200` が直接書かれています。
 - `use_sim_time:=true` にしても、Nav2 の各ノードと EKF には反映されません(yaml の `False` が使われます)。
 - `zx200_unity/launch/zx200_standby_ekf.launch.py` は `world_coodinate_converter` を起動しないため、EKF に GNSS の位置が入りません。シミュレータでも `remote_navigation*.launch.py` を使用してください。
-- `ekf_localization.launch.py` のリマップに誤字(`odometry/filterd`)があり、GNSS 使用時の EKF の出力は `odometry/global_output` ではなく `odometry/filtered` になります。TF には影響しません。
 
 ## 付録: OperaSim 用スクリプト
 
